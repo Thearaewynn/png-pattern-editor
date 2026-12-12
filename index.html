@@ -1,0 +1,1954 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <!-- PNG花纹组合编辑器 | 作者：知意TRW | GitHub拟用名：Thearaewynn | 代码MIT；测试素材仅供测试学习。 -->
+  <meta name="author" content="知意TRW">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PNG纹样组合编辑器 · 知意TRW</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #111319; color: #eee; font: 14px system-ui, "Microsoft YaHei", sans-serif; }
+    .app { display: grid; grid-template-columns: minmax(250px,300px) minmax(0,1fr) minmax(215px,260px); height: 100dvh; overflow: hidden; }
+    .settings { padding: 20px; background: #1c2029; border-right: 1px solid #333b48; }
+    .settings, .layers-panel { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+    h1 { font-size: 21px; margin: 0 0 16px; }
+    p { margin: 0; line-height: 1.6; }
+    .upload { position: relative; display: block; border: 1px dashed #6d7890; padding: 12px; text-align: center; border-radius: 8px; cursor: pointer; color: #f0e5c6; }
+    .upload:focus-within { outline: 2px solid #e8c47a; outline-offset: 3px; }
+    .upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+    .filename { display: block; margin-top: 3px; color: #b3bbca; font-size: 12px; overflow-wrap: anywhere; }
+    .control { margin: 13px 0; }
+    .control label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 5px; color: #d5d9e2; }
+    .parameter-entry { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+    .parameter-value {
+      width: 58px; min-width: 0; margin: 0; padding: 3px 5px; border: 1px solid var(--border);
+      border-radius: 5px; background: #1b1e24; color: var(--accent); text-align: right;
+      font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; appearance: textfield;
+    }
+    .parameter-value::-webkit-inner-spin-button, .parameter-value::-webkit-outer-spin-button { appearance: none; margin: 0; }
+    .parameter-unit { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .parameter-entry .reset-field { margin-left: 1px; }
+    .settings::-webkit-scrollbar, .layers-panel::-webkit-scrollbar { width: 7px; height: 7px; }
+    .settings::-webkit-scrollbar-track, .layers-panel::-webkit-scrollbar-track { background: transparent; }
+    .settings::-webkit-scrollbar-thumb, .layers-panel::-webkit-scrollbar-thumb { border-radius: 7px; background: #4a515c; }
+    .settings::-webkit-scrollbar-thumb:hover, .layers-panel::-webkit-scrollbar-thumb:hover { background: #68717f; }
+    .settings::-webkit-scrollbar-button, .layers-panel::-webkit-scrollbar-button { display: none; }
+    @supports not selector(::-webkit-scrollbar) {
+      .settings, .layers-panel { scrollbar-width: thin; scrollbar-color: #4a515c transparent; }
+    }
+    .control .reset-field { width: auto; margin: 0 0 0 6px; padding: 1px 5px; font-size: 12px; }
+    .field-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 5px; }
+    .field-heading label { margin-bottom: 0; }
+    input[type=range] { display: block; width: 100%; margin: 0; accent-color: #e8c47a; }
+    input[type=checkbox] { accent-color: #e8c47a; }
+    select { width: 100%; background: #2b313e; color: #fff; padding: 8px; border: 1px solid #515a6c; border-radius: 6px; font: inherit; }
+    button { width: 100%; margin-top: 8px; background: #e8c47a; color: #202027; border: 0; border-radius: 8px; padding: 10px; font: inherit; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: wait; }
+    button.secondary { background: #353d4b; color: #eee; }
+    .description, .hint { color: #aab3c2; font-size: 12px; }
+    .description { margin: 8px 0 14px; }
+    .check { display: flex; align-items: center; gap: 6px; margin-top: 15px; color: #d5d9e2; }
+    .hint { margin-top: 7px; }
+    .common { border-top: 1px solid #333b48; margin-top: 16px; padding-top: 2px; }
+    main { display: grid; grid-template-rows: auto minmax(0,1fr) auto; min-width: 0; min-height: 0; }
+    .view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px; background: #1c2029; border-bottom: 1px solid #333b48; }
+    .view-bar button { width: auto; margin: 0; padding: 5px 9px; }
+    .view-bar output { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
+    .viewport { position: relative; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; outline-offset: -2px; }
+    .viewport.is-panning { cursor: grabbing; }
+    .stage { position: absolute; top: 50%; left: 50%; width: 1200px; aspect-ratio: 1; transform-origin: center; transform: translate(-50%, -50%); box-shadow: 0 10px 45px #0008; outline: 1px solid #404652; background: #0b0b0b; pointer-events: none; }
+    .stage.light { background: #e6e6e6; }
+    .stage.checker { background: repeating-conic-gradient(#ccc 0% 25%,#eee 0% 50%) 0 0 / 24px 24px; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .note { color: #b3bbca; text-align: center; font-size: 12px; padding: 7px 12px; border-top: 1px solid #333b48; }
+    .status { color: #f0e5c6; font-size: 12px; margin-top: 8px; }
+    .status:empty { display: none; }
+    .layers-panel { background: #3c3c3c; border-left: 1px solid #242424; }
+    .layer-actions { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 5px; padding: 0 8px 8px; }
+    .layer-actions button, .layer-heading button { padding: 5px 4px; background: #4e4e4e; color: #eee; border: 1px solid #616161; border-radius: 4px; font-size: 12px; }
+    .layer-actions button:disabled { cursor: default; }
+    .layer-actions.layer-tools { grid-template-columns: 1fr 1fr; }
+    .import-dialog { width: min(420px, calc(100% - 32px)); padding: 20px; border: 1px solid #515a6c; border-radius: 10px; background: #1c2029; color: #eee; }
+    .import-dialog::backdrop { background: #0009; }
+    .import-dialog h2 { margin: 0 0 10px; font-size: 17px; }
+    .import-dialog p { color: #aab3c2; margin-bottom: 10px; }
+    .layer-heading { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: #323232; border-bottom: 1px solid #252525; }
+    .layer-heading h2 { margin: 0; font-size: 14px; }
+    .layer-heading button { width: auto; margin: 0; padding: 4px 8px; }
+    .layer-stack { border-bottom: 1px solid #383838; }
+    .layer-row { display: grid; grid-template-columns: 29px 40px minmax(0,1fr); align-items: center; gap: 6px; padding: 3px 6px 3px 2px; background: #4c4c4c; }
+    .layer-row + .layer-row { border-top: 1px solid #3d3d3d; }
+    .layer-row.selected { background: #686868; }
+    .layer-row.group-child { padding-left: 16px; }
+    .group-row { display: grid; grid-template-columns: 20px 20px minmax(0,1fr) 18px 18px auto; align-items: center; gap: 3px; padding: 3px 5px; background: #555; border-bottom: 1px solid #383838; }
+    .group-row button { width: auto; margin: 0; padding: 4px 3px; background: transparent; color: #eee; font-size: 12px; }
+    .group-row .group-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+    .layer-row.drop-target { outline: 2px solid #e8c47a; outline-offset: -2px; }
+    .layer-row button { width: 100%; margin: 0; padding: 4px; background: transparent; color: #eee; }
+    .layer-row .layer-name { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; cursor: grab; }
+    .layer-eye { height: 30px; }
+    .layer-eye svg { width: 16px; height: 16px; vertical-align: middle; }
+    .layer-eye[aria-pressed="false"] { opacity: .38; }
+    .layer-thumb { width: 38px; height: 24px; border: 1px solid #272727; background: repeating-conic-gradient(#aaa 0% 25%,#dedede 0% 50%) 0 0 / 10px 10px; }
+    .layer-row.selected .layer-thumb { outline: 1px solid #eee; outline-offset: 1px; }
+    .layer-name-field { width: 100%; background: #191e27; color: #fff; border: 1px solid #e8c47a; font: inherit; padding: 3px; }
+    :root { color-scheme: dark; --workspace: #15171b; --panel: #21242a; --surface: #2b3038; --hover: #373e48; --border: #3b414b; --text: #eceef2; --muted: #a9b0bc; --accent: #e8c47a; }
+    body { background: var(--workspace); color: var(--text); }
+    .settings, .layers-panel, .view-bar, .layer-heading, .import-dialog { background: var(--panel); border-color: var(--border); }
+    .view-bar, .layer-heading { min-height: 47px; }
+    .note, .common, .layer-stack, .layer-row + .layer-row { border-color: var(--border); }
+    .description, .hint, .note, .filename, .import-dialog p { color: var(--muted); }
+    .layer-row, .group-row { background: var(--surface); border-color: var(--border); }
+    .layer-row.selected { background: #3d3a32; box-shadow: inset 2px 0 var(--accent); }
+    .layer-row:hover:not(.selected), .group-row:hover { background: var(--hover); }
+    .layer-actions button, .layer-heading button, button.secondary, select, input[type=color] { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
+    .layer-actions button:hover:enabled, .layer-heading button:hover:enabled, button.secondary:hover:enabled { background: var(--hover); }
+    button:disabled { opacity: .42; cursor: default; }
+    input[type=color] { display: block; width: 100%; height: 33px; padding: 4px; cursor: pointer; }
+    input[type=color]:disabled { opacity: .45; cursor: default; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .view-bar .undo-button { margin-right: 6px; }
+    .layer-row.solo .layer-eye, #solo-layer[aria-pressed="true"] { color: var(--accent); }
+    .layer-row.solo .layer-eye { opacity: 1; }
+    .layer-row.solo .layer-name { color: var(--accent); }
+    .control .reset-field { min-width: 24px; min-height: 23px; }
+    @media(max-width:880px) {
+      .app { grid-template-columns: minmax(0,1fr); height: auto; overflow: visible; }
+      main { order: -2; height: clamp(320px,60dvh,650px); }
+      .layers-panel { order: -1; max-height: 245px; border: 0; }
+      .settings { padding: 18px; border: 0; overflow: visible; }
+    }
+  
+    .volume-nav { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 14px; }
+    .volume-nav a,.volume-nav span { color:var(--text); border:1px solid var(--border); border-radius:6px; padding:5px 8px; font-size:12px; }
+    .volume-nav a:hover { color:var(--accent); }
+    .volume-nav [aria-current] { color:var(--accent); background:var(--surface); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="settings" aria-label="花纹参数">
+      <h1>PNG 花纹组合编辑器</h1>
+      <p style="margin:4px 0 16px;color:#e8c47a;font-size:13px">制作：知意TRW</p>
+
+    
+      <div class="control">
+        <label for="layout">当前图层的排列模式</label>
+        <select id="layout">
+          <option value="center">单张图片自由摆放</option>
+          <option value="unit">单个花纹绕圈排列</option>
+          <option value="wrap" selected>长条花纹弯成圆环</option>
+        </select>
+      </div>
+      <p class="description" id="description">将一朵花或一组花叶沿圆周复制，保留单元原形。</p>
+      <label class="upload">
+        <span>＋ 载入图片（可多选）</span>
+        <span id="filename" class="filename">当前为示例图案</span>
+        <input id="file" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+      </label>
+      <div id="layer-controls"></div>
+      <div id="stamp-controls" hidden></div>
+      <section id="unit-panel" aria-label="单元环形阵列参数">
+        <div id="unit-controls"></div>
+        <div class="control">
+          <label for="mode">排列朝向</label>
+          <select id="mode">
+            <option value="tangent">沿圆环切线旋转</option>
+            <option value="radial">朝圆环外侧旋转</option>
+            <option value="fixed">保持原图方向</option>
+          </select>
+        </div>
+      </section>
+      <section id="center-panel" aria-label="中心图案参数" hidden>
+        <div id="center-controls"></div>
+      </section>
+      <section id="wrap-panel" aria-label="柔性环绕参数" hidden>
+        <div id="wrap-controls"></div>
+        <label class="check"><input id="protect" type="checkbox" checked>优先保留花形</label>
+        <p class="hint">100% 按圆周等比适配。调整大小可改变花纹厚度，开启花形保护时也会调整花朵附近的宽度。</p>
+        <p class="hint">若首尾对不上，可微调接缝重叠。原图有可对接的重复边缘时效果更好。</p>
+      </section>
+      <div class="common">
+        <div class="control">
+          <label for="bg">预览背景</label>
+          <input type="color" id="bg" value="#0b0b0b">
+        </div>
+        <label class="check"><input id="stamp-mode" type="checkbox">米白拓印</label>
+        <label class="check"><input id="monochrome" type="checkbox">所有图层统一上色</label>
+        <div class="control">
+          <label for="tint">花纹颜色</label>
+          <input type="color" id="tint" value="#ffffff" disabled>
+        </div>
+        <div class="control">
+          <label for="resolution">透明 PNG 导出尺寸</label>
+          <select id="resolution">
+            <option value="1024" selected>1024 × 1024</option>
+            <option value="2048">2048 × 2048</option>
+            <option value="4096">4096 × 4096</option>
+            <option value="8192">8192 × 8192</option>
+          </select>
+        </div>
+        <button id="export">导出透明 PNG</button>
+        <button id="reset" class="secondary">恢复当前模式默认参数</button>
+        <p id="status" class="status" role="status"></p>
+        <p id="save-status" class="hint" role="status"></p>
+      </div>
+    </aside>
+    <main>
+      <div class="view-bar" role="group" aria-label="预览缩放">
+        <button id="undo" class="secondary undo-button" type="button" title="撤回（Ctrl+Z）" disabled>↶ 撤回</button>
+        <button id="zoom-out" class="secondary" type="button" aria-label="缩小预览">−</button>
+        <output id="zoom-value" aria-label="预览缩放比例"></output>
+        <button id="zoom-in" class="secondary" type="button" aria-label="放大预览">＋</button>
+        <button id="zoom-fit" class="secondary" type="button">适合窗口</button>
+        <button id="zoom-actual" class="secondary" type="button" title="按预览像素原尺寸显示">100%</button>
+      </div>
+      <div id="viewport" class="viewport" tabindex="0" aria-label="预览画布，可用滚轮缩放、拖动平移">
+        <div class="stage" id="stage"><canvas id="preview" width="1200" height="1200" aria-label="环形花纹预览"></canvas></div>
+      </div>
+      <p class="note" id="note">上传透明 PNG 可保留花纹之间的透明区域。</p>
+    </main>
+    <aside class="layers-panel" aria-labelledby="layers-heading">
+      <div class="layer-heading">
+        <h2 id="layers-heading">图层</h2>
+        <button id="add-layer" type="button">＋ 新图层</button>
+      </div>
+      <div class="layer-stack" id="layer-stack" aria-label="图层（从顶到底）"></div>
+      <div class="layer-actions">
+        <button id="duplicate-layer" type="button">复制图层</button>
+        <button id="layer-front" type="button" title="移向顶层" aria-label="移向顶层">↑</button>
+        <button id="layer-back" type="button" title="移向底层" aria-label="移向底层">↓</button>
+        <button id="delete-layer" type="button">移除</button>
+      </div>
+      <div class="layer-actions layer-tools">
+        <button id="group-layers" type="button" title="Ctrl+G">打组</button>
+        <button id="solo-layer" type="button" title="也可按住 Alt 点击图层眼睛" aria-pressed="false">独显</button>
+      </div>
+    </aside>
+  </div>
+  <dialog id="import-dialog" class="import-dialog" aria-labelledby="import-title">
+    <form method="dialog">
+      <h2 id="import-title">如何导入这些图片？</h2>
+      <p>合为一层时，图片会按导入顺序横向拼接。</p>
+      <button value="separate" autofocus>每张图片单独成层</button>
+      <button value="combined" class="secondary">合为一个图层</button>
+      <button value="cancel" class="secondary">取消</button>
+    </form>
+  </dialog>
+  
+  <script>
+(() => {
+  const clamp01 = value => Math.max(0, Math.min(1, value));
+  function smoothstep(low, high, value) {
+    const t = clamp01((value - low) / (high - low));
+    return t * t * (3 - 2 * t);
+  }
+
+  // Analyze the rendered colors. Coverage gates keep the external contour
+  // and already transparent gaps separate from the internal engraving.
+  function extractDetail(target) {
+    const size = Math.min(target.width, 1350);
+    const study = document.createElement("canvas");
+    study.width = study.height = size;
+    const context = study.getContext("2d", { willReadFrequently: true });
+    context.drawImage(target, 0, 0, size, size);
+    const coverage = context.getImageData(0, 0, size, size).data;
+    context.clearRect(0, 0, size, size);
+    context.filter = "blur(1.2px)";
+    context.drawImage(target, 0, 0, size, size);
+    const color = context.getImageData(0, 0, size, size).data;
+    context.clearRect(0, 0, size, size);
+    context.filter = "blur(6px)";
+    context.drawImage(target, 0, 0, size, size);
+    const nearby = context.getImageData(0, 0, size, size).data;
+    study.width = study.height = 1;
+
+    const cuts = new Uint8Array(size * size);
+    const luma = new Float32Array(size * size);
+    for (let k = 0; k < luma.length; k++) {
+      const i = k * 4;
+      luma[k] = .24 * color[i] + .66 * color[i + 1] + .10 * color[i + 2];
+    }
+    const offsets = [2, 2 * size, size + 1, size - 1];
+    for (let y = 4; y < size - 4; y++) {
+      for (let x = 4; x < size - 4; x++) {
+        const k = y * size + x;
+        const i = k * 4;
+        if (coverage[i + 3] < 224) continue;
+        let separation = 0;
+        let groove = 0;
+        for (const offset of offsets) {
+          const left = k - offset;
+          const right = k + offset;
+          const a = left * 4, b = right * 4;
+          if (coverage[a + 3] < 224 || coverage[b + 3] < 224) continue;
+          const red = color[a] - color[b];
+          const green = color[a + 1] - color[b + 1];
+          const blue = color[a + 2] - color[b + 2];
+          const luminance = Math.abs(luma[left] - luma[right]);
+          const chroma = Math.hypot(red - green, blue - green);
+          const strength = smoothstep(12, 51, Math.hypot(luminance, chroma * .48));
+          const darkSide = .75 + .25 * smoothstep(-9, 7, (luma[left] + luma[right]) * .5 - luma[k]);
+          separation = Math.max(separation, strength * darkSide);
+          groove = Math.max(groove, smoothstep(3, 18, Math.min(luma[left], luma[right]) - luma[k]));
+        }
+        const surrounding = .24 * nearby[i] + .66 * nearby[i + 1] + .10 * nearby[i + 2];
+        const shading = nearby[i + 3] > 236
+          ? smoothstep(5, 43, surrounding - luma[k]) * .40
+          : 0;
+        cuts[k] = Math.round(255 * Math.max(separation * .86, groove * .75, shading));
+      }
+    }
+    return { size, cuts };
+  }
+
+  function sampleDetail(detail, x, y, width) {
+    const step = detail.size / width;
+    const u = Math.max(0, (x + .5) * step - .5);
+    const v = Math.max(0, (y + .5) * step - .5);
+    const col = Math.floor(u), row = Math.floor(v);
+    const nextCol = Math.min(col + 1, detail.size - 1);
+    const nextRow = Math.min(row + 1, detail.size - 1);
+    const t = u - col, s = v - row;
+    const a = detail.cuts[row * detail.size + col];
+    const b = detail.cuts[row * detail.size + nextCol];
+    const c = detail.cuts[nextRow * detail.size + col];
+    const d = detail.cuts[nextRow * detail.size + nextCol];
+    return ((a + (b - a) * t) * (1 - s) + (c + (d - c) * t) * s) / 255;
+  }
+
+
+  function paint(target, { paperBackground = true, strengthMap = null } = {}) {
+    const n=target.width;
+    const detail = extractDetail(target);
+    const strengths = strengthMap?.getContext('2d').getImageData(0, 0, detail.size, detail.size).data;
+    if (strengths) {
+      for (let i = 0; i < detail.cuts.length; i++) {
+        detail.cuts[i] = Math.min(255, Math.round(detail.cuts[i] * strengths[i * 4] / 100));
+      }
+    }
+    const ctx=target.getContext('2d');
+    const out=ctx.getImageData(0,0,n,n);
+    const dst=out.data;
+    const alpha=new Uint8Array(n*n);
+    for(let i=0;i<alpha.length;i++) alpha[i]=dst[i*4+3];
+    const grainScale=2048/n;
+    const probe=Math.max(1,Math.round(3/grainScale));
+
+   const noise=(x,y,seed)=>{
+     let h=Math.imul(x+seed*30191,1597334677)^Math.imul(y+seed*683,3812015801);
+     h=Math.imul(h^(h>>>16),2246822519);
+     return ((h^(h>>>13))>>>0)/4294967296;
+   };
+   function smoothNoise(x,y,scale,seed){
+     const X=x/scale,Y=y/scale;
+     const ix=Math.floor(X),iy=Math.floor(Y);
+     const u=X-ix,v=Y-iy;
+     const a=noise(ix,iy,seed), b=noise(ix+1,iy,seed);
+     const c=noise(ix,iy+1,seed), d=noise(ix+1,iy+1,seed);
+     return a+(b-a)*u+(c-a)*v+(d-c-b+a)*u*v;
+   }
+   for(let y=0;y<n;y++){
+     for(let x=0;x<n;x++){
+       const i=(y*n+x)*4;
+       const radial=((x-n/2)**2+(y-n/2)**2)**.5/n;
+       const fine=noise(x,y,13)-.5;
+       const tx=x*grainScale,ty=y*grainScale;
+       const fiber=smoothNoise(tx,ty,3.4,8)-.5;
+       const paper=smoothNoise(tx,ty,29,17)-.5;
+       let a=alpha[y*n+x]/255;
+       let chalkNoise=0;
+       if(a){
+         const cell=5;
+         const gx=Math.floor(tx/cell),gy=Math.floor(ty/cell);
+         const hx=gx*cell+noise(gx,gy,27)*cell,hy=gy*cell+noise(gx,gy,29)*cell;
+         const dx=tx-hx,dy=ty-hy;
+         const radi=.47+noise(gx,gy,25)**1.8*2.05;
+         const near=clamp01((radi+.55-Math.hypot(dx,dy))/.85);
+         const pin=noise(gx,gy,57)>.52 ? near*(.35+noise(gx,gy,37)*.67) : 0;
+         const minAlpha=Math.min(alpha[y*n+Math.max(0,x-probe)],alpha[y*n+Math.min(n-1,x+probe)],
+           alpha[Math.max(0,y-probe)*n+x],alpha[Math.min(n-1,y+probe)*n+x])/255;
+         const strokeProtection=.42+.58*minAlpha;
+         const scuff=clamp01((.29-smoothNoise(tx,ty,15,64))*1.7);
+         const cut = sampleDetail(detail, x, y, n);
+         a *= (1 - cut) * (1 - Math.min(.96, strokeProtection * (pin * .74 + scuff * .67) * (1 - cut * .65)));
+         a=clamp01(a*(.98+fine*.10)-(.028+Math.max(0,fine)*.07)*(1-minAlpha));
+         chalkNoise=10*fine+15*fiber+9*paper;
+       }
+       const ink=[248+chalkNoise,216+chalkNoise,173+chalkNoise];
+       if (paperBackground) {
+         const cloud=smoothNoise(tx,ty,160,41)-.5;
+         const grit=16*fine+14*fiber+11*paper+17*cloud;
+         const shade=1-Math.min(.24,radial*.26);
+         const brown=[(100+grit)*shade,(44+grit*.58)*shade,(18+grit*.34)*shade];
+         for(let ch=0;ch<3;ch++) dst[i+ch]=brown[ch]+a*(ink[ch]-brown[ch]);
+         dst[i+3]=255;
+       } else {
+         for(let ch=0;ch<3;ch++) dst[i+ch]=ink[ch];
+         dst[i+3]=Math.round(a*255);
+       }
+     }
+   }
+   ctx.putImageData(out,0,0);
+
+  }
+  window.stampEffect = { paint };
+})();
+
+</script>
+  <script>
+    "use strict";
+    const portableTemplate = document.documentElement.cloneNode(true);
+    const $ = id => document.getElementById(id);
+    const TAU = 2 * Math.PI;
+    const radians = degrees => degrees * Math.PI / 180;
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const canvas = $("preview");
+    const layout = $("layout");
+    const wrapMode = () => layout.value === "wrap";
+    const viewport = $("viewport");
+    const stage = $("stage");
+    const view = { fit: true, zoom: 1, x: 0, y: 0 };
+    let pan = null;
+
+    function updateView() {
+      const width = viewport.clientWidth, height = viewport.clientHeight;
+      if (view.fit) {
+        view.zoom = Math.min(1, Math.max(1, Math.min(width, height) - 40) / canvas.width);
+        view.x = view.y = 0;
+      } else {
+        const half = canvas.width * view.zoom / 2;
+        const maxX = Math.max(0, width / 2 + half - Math.min(40, half, width / 2));
+        const maxY = Math.max(0, height / 2 + half - Math.min(40, half, height / 2));
+        view.x = clamp(view.x, -maxX, maxX);
+        view.y = clamp(view.y, -maxY, maxY);
+      }
+      stage.style.width = `${canvas.width}px`;
+      stage.style.transform = `translate(${view.x}px, ${view.y}px) translate(-50%, -50%) scale(${view.zoom})`;
+      $("zoom-value").value = `${Math.round(view.zoom * 100)}%`;
+    }
+
+    function zoomAt(next, x = 0, y = 0) {
+      const zoom = clamp(next, Math.min(.08, view.zoom), 8);
+      const ratio = zoom / view.zoom;
+      view.x = x + (view.x - x) * ratio;
+      view.y = y + (view.y - y) * ratio;
+      view.zoom = zoom;
+      view.fit = false;
+      updateView();
+    }
+
+    function fitView() {
+      view.fit = true;
+      updateView();
+    }
+
+    function actualView() {
+      view.x = view.y = 0;
+      zoomAt(1);
+    }
+
+    $("zoom-out").addEventListener("click", () => zoomAt(view.zoom / 1.25));
+    $("zoom-in").addEventListener("click", () => zoomAt(view.zoom * 1.25));
+    $("zoom-fit").addEventListener("click", fitView);
+    $("zoom-actual").addEventListener("click", actualView);
+    new ResizeObserver(updateView).observe(viewport);
+
+    viewport.addEventListener("wheel", event => {
+      event.preventDefault();
+      const rect = viewport.getBoundingClientRect();
+      const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
+      const factor = Math.exp(clamp(-event.deltaY * units * .002, -.35, .35));
+      zoomAt(view.zoom * factor, event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2);
+    }, { passive: false });
+    viewport.addEventListener("pointerdown", event => {
+      if (pan || (event.button !== 0 && event.button !== 1)) return;
+      event.preventDefault();
+      viewport.focus({ preventScroll: true });
+      viewport.setPointerCapture(event.pointerId);
+      viewport.classList.add("is-panning");
+      pan = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    });
+    viewport.addEventListener("pointermove", event => {
+      if (pan?.id !== event.pointerId) return;
+      view.fit = false;
+      view.x += event.clientX - pan.x;
+      view.y += event.clientY - pan.y;
+      pan.x = event.clientX;
+      pan.y = event.clientY;
+      updateView();
+    });
+    viewport.addEventListener("lostpointercapture", event => {
+      if (pan?.id !== event.pointerId) return;
+      pan = null;
+      viewport.classList.remove("is-panning");
+    });
+    viewport.addEventListener("keydown", event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "0") fitView();
+      else if (event.key === "1") actualView();
+      else if (event.key === "+" || event.key === "=") zoomAt(view.zoom * 1.25);
+      else if (event.key === "-") zoomAt(view.zoom / 1.25);
+      else return;
+      event.preventDefault();
+    });
+
+    function createControls(group, definitions) {
+      const state = {};
+      const resets = [];
+      for (const [key, label, min, max, step, initial, suffix] of definitions) {
+        const id = group === "unit" ? key : `${group}-${key}`;
+        const field = document.createElement("div");
+        field.className = "control";
+        const increments = key === "count" || key === "precision" ? step : "any";
+        field.innerHTML = `<div class="field-heading"><label for="${id}">${label}</label>
+          <span class="parameter-entry">
+            <input id="${id}-value" class="parameter-value" type="number" aria-label="${label}数值" min="${min}" max="${max}" step="${increments}">
+            <span class="parameter-unit" aria-hidden="true">${suffix.trim()}</span>
+            <button type="button" class="secondary reset-field" aria-label="恢复${label}默认值" title="恢复默认">↺</button>
+          </span></div>
+          <input id="${id}" type="range" min="${min}" max="${max}" step="${increments}">`;
+        $(`${group}-controls`).append(field);
+        const input = $(id);
+        const number = $(`${id}-value`);
+        function update(syncNumber = true) {
+          state[key] = input.valueAsNumber;
+          if (syncNumber) number.value = String(state[key]);
+        }
+        function restoreValue(values) {
+          input.value = values?.[key] ?? initial;
+          update();
+        }
+        function commitNumber() {
+          if (Number.isFinite(number.valueAsNumber)) input.value = String(number.valueAsNumber);
+          const changed = state[key] !== input.valueAsNumber;
+          update();
+          if (previewIdleTimer !== null) finishParameterPreview();
+          else if (changed) requestRender();
+        }
+        resets.push(restoreValue);
+        field.querySelector("button").addEventListener("click", () => {
+          restoreValue();
+          if (previewIdleTimer !== null) finishParameterPreview();
+          else requestRender();
+        });
+        input.addEventListener("input", () => {
+          // Keep slider output readable even when the typed input accepts finer precision.
+          if (increments === "any") {
+            const dragStep = step === 1 ? 1 : step;
+            input.value = String(Math.round(input.valueAsNumber / dragStep) * dragStep);
+          }
+          update();
+          requestParameterPreview();
+        });
+        input.addEventListener("change", finishParameterPreview);
+        number.addEventListener("input", () => {
+          if (!Number.isFinite(number.valueAsNumber) || !number.validity.valid) return;
+          input.value = String(number.valueAsNumber);
+          update(false);
+          requestParameterPreview();
+        });
+        number.addEventListener("change", commitNumber);
+        number.addEventListener("blur", commitNumber);
+        number.addEventListener("keydown", event => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          number.blur();
+        });
+      }
+      function restore(values) { resets.forEach(set => set(values)); }
+      restore();
+      return { state, reset: () => restore(), restore };
+    }
+
+    const unit = createControls("unit", [
+      ["count", "阵列数量", 3, 72, 1, 12, " 组"],
+      ["size", "单元大小", 2, 120, 1, 24, "%"],
+      ["radius", "圆环半径", 0, 48, 0.5, 34, "%"],
+      ["start", "起始角度", -180, 180, 1, -90, "°"]
+    ]);
+    const wrap = createControls("wrap", [
+      ["count", "整条重复次数", 1, 50, 1, 2, " 次"],
+      ["size", "花纹大小", 5, 200, 1, 100, "%"],
+      ["radius", "圆环半径", 5, 48, 0.5, 32, "%"],
+      ["start", "起始角度", -180, 180, 1, -90, "°"],
+      ["precision", "弯曲精度", 12, 240, 1, 120, " 段/条"],
+      ["overlap", "接缝重叠", 0, 15, 0.5, 0, "%"]
+    ]);
+    const center = createControls("center", [
+      ["size", "中心图案大小", 2, 120, 1, 27, "%"],
+      ["x", "左右位置", -50, 50, 0.5, 0, "%"],
+      ["y", "上下位置", -50, 50, 0.5, 0, "%"]
+    ]);
+    const layerControls = createControls("layer", [
+      ["rotate", "花纹自身旋转", -360, 360, 1, 0, "°"]
+    ]);
+    const stampControls = createControls("stamp", [
+      ["detail", "本层拓印细节保留", 0, 200, 1, 100, "%"]
+    ]);
+    const defaults = { unit: { ...unit.state }, wrap: { ...wrap.state }, center: { ...center.state } };
+
+    let demo = null;
+    let layerId = 1;
+    let activeLayer = { id: layerId, filename: "", source: null, strip: null };
+    const layers = [activeLayer];
+    const groups = new Map();
+    let groupId = 0;
+    const selectedLayers = new Set();
+    let soloLayerId = null;
+    let uploadQueue = Promise.resolve();
+    let pendingRender = 0;
+    let previewIdleTimer = null;
+    const draftCanvas = document.createElement("canvas");
+    const previewCache = new WeakMap();
+    const interactiveCache = previewCache;
+    const sourcePreviewCache = new WeakMap();
+    function previewSource(source) {
+      if (!source) return source;
+      if (Math.max(source.width,source.height)<=1536) return source;
+      let cached=sourcePreviewCache.get(source);
+      if(!cached){const k=1536/Math.max(source.width,source.height);cached=document.createElement("canvas");cached.width=Math.round(source.width*k);cached.height=Math.round(source.height*k);const g=cached.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(source,0,0,cached.width,cached.height);sourcePreviewCache.set(source,cached)}
+      return cached;
+    }
+    let projectDB = null;
+    let saveTimer = null;
+    let saveGeneration = 0;
+    const projectKey = location.pathname;
+    const undoHistory = [];
+    let historyCurrent = null;
+    let restoringHistory = false;
+    let inputControl = null;
+    let previousInput = null;
+    let previousEditTime = 0;
+
+    function openProjectDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open("ring-pattern-editor-share-v1", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("projects");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+        request.onblocked = () => reject(new Error("Project database is blocked"));
+      });
+    }
+
+    function scheduleSave() {
+      recordHistory();
+      if (!projectDB) return;
+      saveGeneration++;
+      $("save-status").textContent = "正在保存…";
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveProject, 300);
+    }
+
+    function projectSnapshot() {
+      saveLayerSettings();
+      return {
+        activeId: activeLayer.id, background: $("bg").value,
+        monochrome: $("monochrome").checked, tint: $("tint").value, stamp: $("stamp-mode").checked,
+        resolution: $("resolution").value,
+        groups: [...groups.values()].filter(group => layers.some(layer => layer.group === group.id)).map(group => ({ ...group })),
+        layers: layers.map(({ id, filename, file, name, layout, orientation, protect, visible, rotation, unit, wrap, center, group, stampDetail }) =>
+          ({ id, filename, file, name, layout, orientation, protect, visible, rotation, unit, wrap, center, group, stampDetail }))
+      };
+    }
+
+    function saveProject() {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      const project = projectSnapshot();
+      const generation = saveGeneration;
+      try {
+        const transaction = projectDB.transaction("projects", "readwrite");
+        transaction.objectStore("projects").put(project, projectKey);
+        transaction.oncomplete = () => {
+          if (generation === saveGeneration) $("save-status").textContent = "已保存到此浏览器";
+        };
+        transaction.onabort = showSaveError;
+      } catch (error) {
+        showSaveError();
+        console.error(error);
+      }
+    }
+
+    function showSaveError() {
+      $("save-status").textContent = "浏览器未能保存项目";
+    }
+
+    function historySnapshot() {
+      const project = projectSnapshot();
+      const { activeId, ...content } = project;
+      return { project, signature: JSON.stringify(content), sources: layers.map(layer => layer.source) };
+    }
+
+    function recordHistory() {
+      if (!historyCurrent || restoringHistory) return;
+      const next = historySnapshot();
+      if (next.signature === historyCurrent.signature) {
+        historyCurrent = next;
+        return;
+      }
+      const now = performance.now();
+      if (!inputControl || inputControl !== previousInput || now - previousEditTime > 450) {
+        undoHistory.push(historyCurrent);
+        if (undoHistory.length > 30) undoHistory.shift();
+      }
+      previousInput = inputControl;
+      previousEditTime = now;
+      historyCurrent = next;
+      $("undo").disabled = false;
+    }
+
+    function undoEdit() {
+      const previous = undoHistory.pop();
+      if (!previous) return;
+      restoringHistory = true;
+      clearTimeout(previewIdleTimer);
+      previewIdleTimer = null;
+      previousInput = null;
+      const { project, sources } = previous;
+      layers.splice(0, layers.length, ...project.layers.map((layer, i) => ({ ...layer, source: sources[i] })));
+      groups.clear();
+      for (const group of project.groups) groups.set(group.id, { ...group });
+      $("bg").value = project.background;
+      $("stamp-mode").checked = project.stamp ?? false;
+      $("monochrome").checked = project.monochrome;
+      $("tint").value = project.tint;
+      $("resolution").value = project.resolution;
+      selectLayer(layers.find(layer => layer.id === project.activeId) ?? layers[0]);
+      updateAppearance();
+      updateStampMode();
+      historyCurrent = previous;
+      restoringHistory = false;
+      $("undo").disabled = undoHistory.length === 0;
+    }
+
+    document.addEventListener("input", event => {
+      if (!event.target.matches('input[type="range"], input[type="color"]')) return;
+      inputControl = event.target;
+      queueMicrotask(() => { inputControl = null; });
+    }, true);
+    document.addEventListener("change", event => {
+      if (event.target === previousInput) previousInput = null;
+    }, true);
+    document.addEventListener("keydown", event => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.key.toLowerCase() !== "z") return;
+      if (event.target.matches?.("input:not([type=range]):not([type=checkbox]), textarea, [contenteditable]") ||
+          $("import-dialog").open) return;
+      event.preventDefault();
+      undoEdit();
+    });
+    $("undo").addEventListener("click", undoEdit);
+
+    function syncPatternGroup() {}
+
+    async function collectionProject() {
+      const seed=window.stampProject;
+      if (!seed) return {activeId:1,background:"#0b0b0b",monochrome:false,tint:"#ffffff",stamp:false,resolution:"1024",groups:[],layers:[{id:1,filename:"",name:"图层 1",file:null,layout:"unit",orientation:"tangent",protect:true,visible:true,rotation:0,unit:{...defaults.unit},wrap:{...defaults.wrap},center:{...defaults.center},stampDetail:100}]};
+      const files=seed.assets.map(({base64,name,type}) => {
+        const data=Uint8Array.fromBase64 ? Uint8Array.fromBase64(base64)
+          : Uint8Array.from(atob(base64), char=>char.charCodeAt(0));
+        return new File([data],name,{type});
+      });
+      return {...seed.project,layers:seed.project.layers.map(({asset,...layer})=>({
+        ...layer,file:asset===null ? null : files[asset]
+      }))};
+    }
+
+    function readProject(db, key) {
+      return new Promise((resolve, reject) => {
+        const request = db.transaction("projects").objectStore("projects").get(key);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function restoreProject() {
+      const app = document.querySelector(".app");
+      app.inert = true;
+      let saved;
+      let db;
+      try {
+        db = await openProjectDB();
+        saved = await readProject(db, projectKey);
+      } catch (error) {
+        db = null;
+        console.warn("无法使用浏览器本地保存", error);
+      }
+      try {
+        const project = window.stampProject ? await collectionProject() : (saved ?? await collectionProject());
+        const restored = [];
+        for (const layer of project.layers) {
+          const source = layer.file ? await decodeSource(layer.file) : null;
+          restored.push({ ...layer, source });
+        }
+        layers.splice(0, layers.length, ...restored);
+        for (const group of project.groups ?? []) groups.set(group.id, group);
+        groupId = Math.max(0, ...groups.keys());
+        layerId = Math.max(0, ...layers.map(layer => layer.id));
+        $("bg").value = project.background;
+        $("stamp-mode").checked = project.stamp ?? false;
+        $("monochrome").checked = project.monochrome ?? false;
+        $("tint").value = project.tint ?? "#ffffff";
+        $("resolution").value = project.resolution;
+        selectLayer(layers.find(layer => layer.id === project.activeId) ?? layers[0]);
+        updateAppearance();
+        updateStampMode();
+        projectDB = db;
+        $("save-status").textContent = db ? (saved ? "已恢复上次编辑" : "空白工程 · 请载入PNG素材") : "当前浏览器无法自动保存";
+        delete window.stampProject;
+      } catch (error) {
+        $("save-status").textContent = "工程加载失败，请重新打开编辑器";
+        console.error(error);
+      } finally {
+        historyCurrent = historySnapshot();
+        app.inert = false;
+      }
+    }
+
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) return;
+      if (previewIdleTimer !== null) finishParameterPreview();
+      if (saveTimer !== null) saveProject();
+    });
+
+    async function decodeSource(file) {
+      const url = URL.createObjectURL(file);
+      try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        return image;
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function chooseImportMode() {
+      const dialog = $("import-dialog");
+      dialog.returnValue = "";
+      return new Promise(resolve => {
+        dialog.addEventListener("close", () => resolve(dialog.returnValue), { once: true });
+        dialog.showModal();
+      });
+    }
+
+    async function combineSources(entries) {
+      const width = entries.reduce((sum, { image }) => sum + image.width, 0);
+      const height = Math.max(...entries.map(({ image }) => image.height));
+      const scale = Math.min(1, 16384 / width, 16384 / height, Math.sqrt(32000000 / (width * height)));
+      const image = document.createElement("canvas");
+      image.width = Math.max(1, Math.ceil(width * scale));
+      image.height = Math.max(1, Math.ceil(height * scale));
+      const ctx = image.getContext("2d");
+      let x = 0;
+      for (const { image: source } of entries) {
+        ctx.drawImage(source, x * scale, (height - source.height) * scale / 2,
+          source.width * scale, source.height * scale);
+        x += source.width;
+      }
+      const file = await new Promise(resolve => image.toBlob(resolve, "image/png"));
+      if (!file) throw new Error("Unable to encode combined image");
+      return { image, file, name: `组合图片（${entries.length} 张）` };
+    }
+
+    function tintArtwork(target, color) {
+      const ctx = target.getContext("2d");
+      ctx.save();
+      ctx.globalCompositeOperation = "source-in";
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, target.width, target.height);
+      ctx.restore();
+    }
+
+    function updateImageLabel(rebuildLayers = true) {
+      $("filename").textContent = activeLayer.filename || (layers.length === 1 ? "当前为示例图案" : "此图层尚未添加图片");
+      if (rebuildLayers) updateLayersList();
+      else updateLayerSelection();
+    }
+
+    function saveLayerSettings() {
+      Object.assign(activeLayer, {
+        layout: layout.value, orientation: $("mode").value, protect: $("protect").checked,
+        rotation: layerControls.state.rotate,
+        stampDetail: stampControls.state.detail,
+        unit: { ...unit.state },
+        wrap: { ...wrap.state }, center: { ...center.state }
+      });
+    }
+
+    function updateLayersList() {
+      const stack = $("layer-stack");
+      const scroll = stack.scrollTop;
+      const rows = [];
+      let previousGroup;
+      for (const layer of layers.slice().reverse()) {
+        const group = groups.get(layer.group);
+        if (group && group !== previousGroup) rows.push(makeGroupRow(group));
+        if (!group?.collapsed) rows.push(makeLayerRow(layer));
+        previousGroup = group;
+      }
+      stack.replaceChildren(...rows);
+      stack.scrollTop = scroll;
+      updateLayerSelection();
+      syncPatternGroup();
+    }
+
+    function updateLayerSelection() {
+      if (!layers.some(layer => layer.id === soloLayerId)) soloLayerId = null;
+      for (const row of $("layer-stack").querySelectorAll("[data-layer]")) {
+        const id = Number(row.dataset.layer);
+        row.classList.toggle("solo", id === soloLayerId);
+        const selected = id === activeLayer.id || selectedLayers.has(id);
+        row.classList.toggle("selected", selected);
+        row.querySelector(".layer-name")?.setAttribute("aria-pressed", selected);
+      }
+      const position = layers.indexOf(activeLayer);
+      $("layer-back").disabled = position === 0 || layers[position - 1].group !== activeLayer.group;
+      $("layer-front").disabled = position === layers.length - 1 || layers[position + 1].group !== activeLayer.group;
+      const deletionCount = layers.filter(layer => layer === activeLayer || selectedLayers.has(layer.id)).length;
+      $("delete-layer").disabled = layers.length === 1 && !activeLayer.source;
+      $("delete-layer").textContent = deletionCount > 1 ? `删除选中（${deletionCount}）` : "删除";
+      const solo = $("solo-layer");
+      solo.setAttribute("aria-pressed", activeLayer.id === soloLayerId);
+      solo.textContent = activeLayer.id === soloLayerId ? "退出独显" : "独显";
+    }
+
+    function toggleSolo(layer) {
+      soloLayerId = soloLayerId === layer.id ? null : layer.id;
+      updateLayerSelection();
+      requestRender();
+    }
+    $("solo-layer").addEventListener("click", () => toggleSolo(activeLayer));
+
+    function makeGroupRow(group) {
+      const row = document.createElement("div");
+      row.className = "group-row";
+      function addButton(text, label, action) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = text;
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.addEventListener("click", action);
+        row.append(button);
+        return button;
+      }
+      const disclosure = addButton(group.collapsed ? "▸" : "▾", "展开或折叠图层组", () => {
+        group.collapsed = !group.collapsed;
+        updateLayersList();
+        scheduleSave();
+      });
+      disclosure.setAttribute("aria-expanded", !group.collapsed);
+      const eye = addButton(group.visible ? "◉" : "○", "显示图层组", () => {
+        group.visible = !group.visible;
+        updateLayersList();
+        requestRender();
+      });
+      eye.setAttribute("aria-pressed", group.visible);
+      const name = addButton(group.name, "双击重命名图层组", () => {
+        selectedLayers.clear();
+        const members = layers.filter(layer => layer.group === group.id);
+        for (const layer of members) selectedLayers.add(layer.id);
+        saveLayerSettings();
+        selectLayer(members.at(-1), false, true);
+      });
+      name.className = "group-name";
+      name.addEventListener("dblclick", () => {
+        const value = prompt("图层组名称", group.name)?.trim();
+        if (!value) return;
+        group.name = value;
+        updateLayersList();
+        scheduleSave();
+      });
+      for (const [text, step] of [["↑", 1], ["↓", -1]]) {
+        const button = addButton(text, step > 0 ? "上移图层组" : "下移图层组", () => moveGroup(group, step));
+        const edge = step > 0 ? layers.at(-1) : layers[0];
+        button.disabled = edge.group === group.id;
+      }
+      addButton("解组", "解散图层组", () => {
+        for (const layer of layers) if (layer.group === group.id) {
+          layer.group = undefined;
+          if (!group.visible) layer.visible = false;
+        }
+        groups.delete(group.id);
+        updateLayersList();
+        requestRender();
+      });
+      return row;
+    }
+
+    function moveGroup(group, step) {
+      const first = layers.findIndex(layer => layer.group === group.id);
+      const count = layers.filter(layer => layer.group === group.id).length;
+      const neighbor = layers[step > 0 ? first + count : first - 1];
+      if (!neighbor) return;
+      const span = neighbor.group === undefined ? 1 : layers.filter(layer => layer.group === neighbor.group).length;
+      const block = layers.splice(first, count);
+      layers.splice(first + step * span, 0, ...block);
+      updateLayersList();
+      requestRender();
+    }
+
+    function groupSelection() {
+      const members = layers.filter(layer => layer === activeLayer || selectedLayers.has(layer.id));
+      const top = members.at(-1);
+      const boundary = top.group === undefined ? top : layers.filter(layer => layer.group === top.group).at(-1);
+      const index = layers.slice(0, layers.indexOf(boundary) + 1).filter(layer => !members.includes(layer)).length;
+      const id = ++groupId;
+      groups.set(id, { id, name: `组 ${id}`, visible: true, collapsed: false });
+      const remaining = layers.filter(layer => !members.includes(layer));
+      for (const layer of members) {
+        if (groups.get(layer.group)?.visible === false) layer.visible = false;
+        layer.group = id;
+      }
+      remaining.splice(index, 0, ...members);
+      layers.splice(0, layers.length, ...remaining);
+      updateLayersList();
+      requestRender();
+    }
+    $("group-layers").addEventListener("click", groupSelection);
+    document.addEventListener("keydown", event => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "g" ||
+          event.target.matches?.("input, textarea, select, [contenteditable]")) return;
+      event.preventDefault();
+      groupSelection();
+    });
+
+    let draggedLayer = null;
+    function makeLayerRow(layer) {
+      let label = layer.name || layer.filename || `图层 ${layer.id}`;
+      const row = document.createElement("div");
+      row.className = layer === activeLayer ? "layer-row selected" : "layer-row";
+      if (layer.group !== undefined) row.classList.add("group-child");
+      row.dataset.layer = layer.id;
+      const eye = document.createElement("button");
+      eye.type = "button";
+      eye.className = "layer-eye";
+      eye.setAttribute("aria-label", `显示 ${label}`);
+      eye.setAttribute("aria-pressed", layer.visible);
+      eye.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 12c5-7 15-7 20 0-5 7-15 7-20 0Z"/><circle cx="12" cy="12" r="2.6"/></svg>';
+      eye.addEventListener("click", event => {
+        if (event.altKey) {
+          toggleSolo(layer);
+          return;
+        }
+        layer.visible = !layer.visible;
+        eye.setAttribute("aria-pressed", layer.visible);
+        requestRender();
+      });
+      const thumb = document.createElement("canvas");
+      thumb.className = "layer-thumb";
+      thumb.width = 76;
+      thumb.height = 60;
+      thumb.setAttribute("aria-hidden", "true");
+      if (layer.source) {
+        const scale = Math.min(72 / layer.source.width, 56 / layer.source.height);
+        const w = layer.source.width * scale, h = layer.source.height * scale;
+        thumb.getContext("2d").drawImage(layer.source, (76 - w) / 2, (60 - h) / 2, w, h);
+      }
+      const name = document.createElement("button");
+      name.type = "button";
+      name.className = "layer-name";
+      name.textContent = label;
+      name.title = `${label} · 双击重命名`;
+      name.setAttribute("aria-pressed", layer === activeLayer);
+      function activate(event) {
+        const multi = event.ctrlKey || event.metaKey || event.shiftKey;
+        if (event.shiftKey) {
+          const a = layers.indexOf(activeLayer), b = layers.indexOf(layer);
+          for (const entry of layers.slice(Math.min(a, b), Math.max(a, b) + 1)) selectedLayers.add(entry.id);
+        } else if (multi) {
+          if (selectedLayers.has(layer.id)) {
+            selectedLayers.delete(layer.id);
+            updateLayerSelection();
+            return;
+          }
+          selectedLayers.add(activeLayer.id);
+          selectedLayers.add(layer.id);
+        }
+        saveLayerSettings();
+        selectLayer(layer, false, multi);
+        name.focus();
+      }
+      name.addEventListener("click", activate);
+      thumb.addEventListener("click", activate);
+      function rename() {
+        const field = document.createElement("input");
+        field.className = "layer-name-field";
+        field.setAttribute("aria-label", "图层名称");
+        field.value = label;
+        name.replaceWith(field);
+        let finished = false;
+        function finish(commit) {
+          if (finished || !field.isConnected) return;
+          finished = true;
+          if (commit && field.value.trim()) {
+            label = layer.name = field.value.trim();
+            scheduleSave();
+          }
+          name.textContent = label;
+          name.title = `${label} · 双击重命名`;
+          eye.setAttribute("aria-label", `显示 ${label}`);
+          field.replaceWith(name);
+        }
+        field.addEventListener("blur", () => finish(true), { once: true });
+        field.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === "Escape") {
+            event.preventDefault();
+            finish(event.key === "Enter");
+            name.focus();
+          }
+        });
+        field.focus();
+        field.select();
+      }
+      name.addEventListener("dblclick", rename);
+      name.addEventListener("keydown", event => {
+        if (event.key === "F2") { event.preventDefault(); rename(); }
+      });
+      name.draggable = true;
+      name.addEventListener("dragstart", event => {
+        draggedLayer = layer;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", String(layer.id));
+      });
+      name.addEventListener("dragend", () => {
+        draggedLayer = null;
+        $("layer-stack").querySelectorAll(".drop-target").forEach(item => item.classList.remove("drop-target"));
+      });
+      row.addEventListener("dragover", event => {
+        if (!draggedLayer || draggedLayer === layer) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        row.classList.add("drop-target");
+      });
+      row.addEventListener("dragleave", event => {
+        if (!row.contains(event.relatedTarget)) row.classList.remove("drop-target");
+      });
+      row.addEventListener("drop", event => {
+        if (!draggedLayer || draggedLayer === layer) return;
+        event.preventDefault();
+        const bounds = row.getBoundingClientRect();
+        const above = event.clientY < bounds.top + bounds.height / 2;
+        layers.splice(layers.indexOf(draggedLayer), 1);
+        draggedLayer.group = layer.group;
+        layers.splice(layers.indexOf(layer) + (above ? 1 : 0), 0, draggedLayer);
+        draggedLayer = null;
+        updateLayersList();
+        requestRender();
+      });
+      row.append(eye, thumb, name);
+      return row;
+    }
+
+    function selectLayer(layer, rebuildLayers = true, keepSelection = false) {
+      if (!keepSelection) selectedLayers.clear();
+      activeLayer = layer;
+      layout.value = layer.layout;
+      $("mode").value = layer.orientation;
+      $("protect").checked = layer.protect;
+      unit.restore(layer.unit);
+      wrap.restore(layer.wrap);
+      center.restore(layer.center);
+      layerControls.restore({ rotate: layer.rotation });
+      stampControls.restore({ detail: layer.stampDetail });
+      updateImageLabel(rebuildLayers);
+      updateLayout();
+    }
+
+    activeLayer.visible = true;
+    function createLayer() {
+      const layer = {
+        id: ++layerId, filename: "", source: null, strip: null,
+        layout: "wrap", orientation: "tangent", protect: true, visible: true, rotation: 0,
+        ...defaults, unit: { ...defaults.unit, count: 8, radius: 22, size: 15 }
+      };
+      layers.push(layer);
+      return layer;
+    }
+    $("add-layer").addEventListener("click", () => {
+      saveLayerSettings();
+      const layer = createLayer();
+      selectLayer(layer);
+    });
+    $("duplicate-layer").addEventListener("click", () => {
+      saveLayerSettings();
+      const label = activeLayer.name || activeLayer.filename || `图层 ${activeLayer.id}`;
+      const copy = { ...activeLayer, id: ++layerId, name: `${label} 副本` };
+      layers.splice(layers.indexOf(activeLayer) + 1, 0, copy);
+      selectLayer(copy);
+    });
+    $("delete-layer").addEventListener("click", () => {
+      saveLayerSettings();
+      const index = layers.indexOf(activeLayer);
+      const ids = new Set([activeLayer.id, ...selectedLayers]);
+      for (let i=layers.length-1;i>=0;i--) if(ids.has(layers[i].id)) layers.splice(i,1);
+      for(const id of groups.keys()) if(!layers.some(layer=>layer.group===id)) groups.delete(id);
+      selectedLayers.clear();
+      if(!layers.length) createLayer();
+      selectLayer(layers[Math.min(index,layers.length-1)]);
+      requestRender();
+    });
+    for (const [id, delta] of [["layer-back", -1], ["layer-front", 1]]) {
+      $(id).addEventListener("click", () => {
+        const index = layers.indexOf(activeLayer);
+        layers.splice(index, 1);
+        layers.splice(index + delta, 0, activeLayer);
+        updateLayersList();
+        requestRender();
+      });
+    }
+
+    function flower(ctx, x, y, size, color, center) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = color;
+      for (let petal = 0; petal < 6; petal++) {
+        ctx.save();
+        ctx.rotate(petal * Math.PI / 3);
+        ctx.beginPath();
+        ctx.ellipse(0, -size * .25, size * .12, size * .22, 0, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = center;
+      ctx.beginPath();
+      ctx.arc(0, 0, size * .1, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawUnits(target, state, orientation, image, rotation) {
+      const ctx = target.getContext("2d");
+      const n = target.width;
+      const radius = state.radius / 100 * n;
+      const width = state.size / 100 * n;
+      for (let i = 0; i < state.count; i++) {
+        const angle = radians(state.start + i * 360 / state.count);
+        let turn = radians(rotation);
+        if (orientation === "tangent") turn += angle + Math.PI / 2;
+        if (orientation === "radial") turn += angle;
+        ctx.save();
+        ctx.translate(n / 2 + Math.cos(angle) * radius, n / 2 + Math.sin(angle) * radius);
+        ctx.rotate(turn);
+        if (image) {
+          const height = width * image.height / image.width;
+          ctx.drawImage(image, -width / 2, -height / 2, width, height);
+        } else {
+          flower(ctx, 0, 0, width, "#f5f0e6", "#f5f0e6");
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawCenter(target, state, image, rotation) {
+      const ctx = target.getContext("2d");
+      const size = target.width * state.size / 100;
+      ctx.save();
+      ctx.translate(target.width * (.5 + (state.x ?? 0) / 100),
+        target.height * (.5 + (state.y ?? 0) / 100));
+      ctx.rotate(radians(rotation));
+      if (image) {
+        const scale = size / Math.max(image.width, image.height);
+        const width = image.width * scale, height = image.height * scale;
+        ctx.drawImage(image, -width / 2, -height / 2, width, height);
+      } else {
+        flower(ctx, 0, 0, size, "#f5f0e6", "#e8c47a");
+      }
+      ctx.restore();
+    }
+
+    function makeDemo() {
+      const tile = document.createElement("canvas");
+      tile.width = 720;
+      tile.height = 170;
+      const ctx = tile.getContext("2d");
+      ctx.strokeStyle = "#90aa76";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(0, 85);
+      for (let x = 0; x < tile.width; x += 180) {
+        ctx.bezierCurveTo(x + 60, 85, x + 115, 128, x + 150, 104);
+        ctx.quadraticCurveTo(x + 172, 88, x + 180, 85);
+      }
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const x = i * 180;
+        ctx.fillStyle = "#90aa76";
+        for (const [dx, y, angle] of [[34,94,.6],[139,103,-.75]]) {
+          ctx.beginPath();
+          ctx.ellipse(x + dx, y, 23, 9, angle, 0, TAU);
+          ctx.fill();
+        }
+        flower(ctx, x + 91, 81, i % 2 ? 108 : 131, i % 2 ? "#c993a8" : "#ead1a3", "#b16d4d");
+      }
+      return readStrip(tile);
+    }
+
+    function readStrip(image, rotation = 0, maxSide = Infinity) {
+      const raster = document.createElement("canvas");
+      const angle = radians(rotation);
+      const sin = Math.abs(Math.sin(angle)), cos = Math.abs(Math.cos(angle));
+      const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+      raster.width = Math.max(1, Math.ceil((image.width * cos + image.height * sin) * scale - 1e-9));
+      raster.height = Math.max(1, Math.ceil((image.width * sin + image.height * cos) * scale - 1e-9));
+      const ctx = raster.getContext("2d");
+      ctx.translate(raster.width / 2, raster.height / 2);
+      ctx.rotate(angle);
+      ctx.scale(scale, scale);
+      ctx.drawImage(image, -image.width / 2, -image.height / 2);
+      const { data, width, height } = ctx.getImageData(0, 0, raster.width, raster.height);
+      raster.width = raster.height = 1;
+      const columns = new Float64Array(width);
+      let left = width, right = -1, top = height, bottom = -1;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const alpha = data[(y * width + x) * 4 + 3];
+          if (!alpha) continue;
+          columns[x] += alpha;
+          if (x < left) left = x;
+          if (x > right) right = x;
+          if (y < top) top = y;
+          bottom = y;
+        }
+      }
+      if (right < 0) return null;
+      return {
+        data, stride: width * 4, left, top,
+        width: right - left + 1, height: bottom - top + 1,
+        columns: columns.subarray(left, right + 1),
+        profile: null
+      };
+    }
+
+    function patternProfile(pattern, overlap) {
+      if (pattern.profile?.overlap === overlap) return pattern.profile;
+      const period = pattern.width - overlap;
+      const samples = Math.min(1024, period);
+      const pitch = period / samples;
+      const coverage = new Float64Array(samples);
+      const counts = new Uint32Array(samples);
+      for (let x = 0; x < period; x++) {
+        const blend = overlap && x < overlap ? (x + .5) / overlap : 1;
+        const bin = Math.floor(x / pitch);
+        counts[bin]++;
+        coverage[bin] += pattern.columns[x] * blend +
+          (blend < 1 ? pattern.columns[x + period] * (1 - blend) : 0);
+      }
+      for (let i = 0; i < samples; i++) coverage[i] /= counts[i];
+      // Smooth away petal tips and use taller, denser areas as blossom centers.
+      const wrapIndex = i => (i + samples) % samples;
+      const smoothing = clamp(Math.round(pattern.height / pitch * .12), 1, Math.min(16, samples));
+      const span = clamp(Math.round(pattern.height / pitch * .60), 1, Math.max(1, Math.floor(samples / 2)));
+      const smoothed = coverage.map((_, i) => {
+        let sum = 0;
+        for (let j = -smoothing; j <= smoothing; j++) sum += coverage[wrapIndex(i + j)];
+        return sum / (2 * smoothing + 1);
+      });
+      const maximum = Math.max(...smoothed);
+      const candidates = [];
+      for (let i = 0; i < samples; i++) {
+        const value = smoothed[i];
+        if (value < smoothed[wrapIndex(i - 1)] || value <= smoothed[wrapIndex(i + 1)]) continue;
+        let before = value, after = value;
+        for (let j = 1; j <= span; j++) {
+          before = Math.min(before, smoothed[wrapIndex(i - j)]);
+          after = Math.min(after, smoothed[wrapIndex(i + j)]);
+        }
+        const prominence = value - Math.max(before, after);
+        if (prominence > maximum * .10) candidates.push({ x: (i + .5) * pitch, prominence });
+      }
+      const centers = [];
+      for (const { x } of candidates.sort((a, b) => b.prominence - a.prominence)) {
+        if (centers.every(center => {
+          const gap = Math.abs(center - x);
+          return Math.min(gap, period - gap) >= pattern.height * .55;
+        })) centers.push(x);
+      }
+      // If the alpha profile is flat, use evenly spaced regions.
+      if (!centers.length) {
+        const count = clamp(Math.round(period / (pattern.height * 1.35)), 1, 60);
+        for (let i = 0; i < count; i++) centers.push(period * (i + .5) / count);
+      }
+      centers.sort((a, b) => a - b);
+      const regions = centers.map((center, i) => ({
+        center,
+        left: Math.min(pattern.height * .90, (center - (centers[i - 1] ?? centers.at(-1) - period)) / 2),
+        right: Math.min(pattern.height * .90, ((centers[i + 1] ?? centers[0] + period) - center) / 2)
+      }));
+      pattern.profile = { overlap, period, regions };
+      return pattern.profile;
+    }
+
+    function wrapGeometry(n, pattern, state, protect) {
+      const radius = n * state.radius / 100;
+      const overlap = Math.round(pattern.width * state.overlap / 100);
+      const { period, regions } = patternProfile(pattern, overlap);
+      const sweep = TAU / state.count;
+      const fitScale = radius * sweep / period;
+      const requestedScale = n * .25 / Math.max(pattern.width, pattern.height) * state.size / 100;
+      const scale = requestedScale;
+      const halfHeight = scale * pattern.height / 2;
+      const step = sweep / state.precision;
+      const inner = Math.max(0, (radius - halfHeight - scale) * Math.cos(step / 2));
+
+      // Interpolate a periodic deformation field. Its displacement tapers
+      // to zero in the connectors, so neighboring regions share the same edge.
+      const samples = state.precision * 8;
+      const shifts = new Float64Array(samples + 1);
+      const sags = new Float64Array(samples + 1);
+      if (protect) {
+        const ordered = [
+          { ...regions.at(-1), center: regions.at(-1).center - period },
+          ...regions,
+          { ...regions[0], center: regions[0].center + period }
+        ];
+        let regionIndex = 0;
+        for (let i = 0; i <= samples; i++) {
+          const x = i / samples * period;
+          while (regionIndex + 1 < ordered.length && x > ordered[regionIndex].center + ordered[regionIndex].right) regionIndex++;
+          const { center, left, right } = ordered[regionIndex];
+          const delta = x - center;
+          const u = Math.abs(delta) / (delta < 0 ? left : right);
+          if (u >= 1) continue;
+          const taper = (1 - u * u) ** 2;
+          shifts[i] = delta * taper;
+          const flatten = 1 - Math.cos(delta / period * sweep);
+          sags[i] = Math.min(flatten, halfHeight / radius * .25) * taper;
+        }
+      }
+      const outer = (radius + halfHeight + scale) / (1 - Math.max(...sags));
+      return {
+        pattern, overlap, period, radius, inner, outer, step, scale, fitScale, protect, sourceSizing: true, count: state.count,
+        limited: scale < requestedScale,
+        start: radians(state.start), sweep, precision: state.precision, samples, shifts, sags
+      };
+    }
+
+    function sample(pattern, sx, sy, weight, periodic, rgba) {
+      const x0 = Math.floor(sx), y0 = Math.floor(sy);
+      const fx = sx - x0, fy = sy - y0;
+      const { data, width, height, stride, left, top } = pattern;
+      for (let dy = 0; dy < 2; dy++) {
+        const y = y0 + dy;
+        if (y < 0 || y >= height) continue;
+        const row = (top + y) * stride + left * 4;
+        const rowWeight = weight * (dy ? fy : 1 - fy);
+        for (let dx = 0; dx < 2; dx++) {
+          let x = x0 + dx;
+          if (periodic) {
+            if (x < 0) x += width;
+            if (x >= width) x -= width;
+          } else if (x < 0 || x >= width) {
+            continue;
+          }
+          const index = row + x * 4;
+          const alpha = data[index + 3] * rowWeight * (dx ? fx : 1 - fx);
+          rgba[0] += data[index] * alpha;
+          rgba[1] += data[index + 1] * alpha;
+          rgba[2] += data[index + 2] * alpha;
+          rgba[3] += alpha;
+        }
+      }
+    }
+
+    function* drawWrap(target, geometry, composite = false) {
+      const { pattern, overlap, period, radius, inner, outer, step, scale, fitScale,
+        protect, start, sweep, precision, samples, shifts, sags } = geometry;
+      const ctx = target.getContext("2d");
+      const n = target.width, middle = n / 2;
+      if (geometry.sourceSizing) {
+        let bitmap = pattern.sourceBitmap;
+        if (!bitmap) {
+          bitmap = document.createElement('canvas');bitmap.width=pattern.width;bitmap.height=pattern.height;
+          const fullHeight=pattern.data.length/(pattern.stride);
+          const full=document.createElement('canvas');full.width=pattern.stride/4;full.height=fullHeight;
+          full.getContext('2d').putImageData(new ImageData(pattern.data,full.width,full.height),0,0);
+          bitmap.getContext('2d').drawImage(full,pattern.left,pattern.top,pattern.width,pattern.height,0,0,pattern.width,pattern.height);
+          pattern.sourceBitmap=bitmap;
+        }
+        const segments=Math.max(16,Math.min(720,geometry.precision*2));
+        const stepX=pattern.width/segments;
+        ctx.save();ctx.translate(middle,middle);
+        for(let copy=0;copy<geometry.count;copy++){
+          const anchor=geometry.start+copy*geometry.sweep;
+          // Whole-source scaling: radius and repeat count do not change source dimensions.
+          for(let j=0;j<segments;j++){
+            const sx=j*stepX,sw=Math.min(stepX,pattern.width-sx);
+            const offset=(sx+sw/2-pattern.width/2)*scale;
+            const a=anchor+offset/Math.max(1,radius);
+            ctx.save();ctx.rotate(a);ctx.translate(radius,0);ctx.rotate(Math.PI/2);
+            ctx.drawImage(bitmap,sx,0,sw,pattern.height,-sw*scale/2,-pattern.height*scale/2,sw*scale+.35,pattern.height*scale);
+            ctx.restore();
+          }
+          yield (copy+1)/geometry.count;
+        }
+        ctx.restore();return;
+      }
+
+      const firstRow = Math.max(0, Math.floor(middle - outer));
+      const lastRow = Math.min(n, Math.ceil(middle + outer));
+      const secant = 1 / Math.cos(step / 2);
+      const rgba = new Float64Array(4);
+      const tiles = new Map();
+      const overlay = composite ? document.createElement("canvas") : null;
+      if (overlay) overlay.width = n;
+      for (let row = firstRow; row < lastRow; row += 96) {
+        const rows = Math.min(96, lastRow - row);
+        if (!tiles.has(rows)) tiles.set(rows, ctx.createImageData(n, rows));
+        const tile = tiles.get(rows);
+        const pixels = tile.data;
+        pixels.fill(0);
+        for (let j = 0; j < rows; j++) {
+          const y = row + j + .5 - middle;
+          const edge = Math.sqrt(Math.max(0, outer * outer - y * y));
+          const hole = Math.sqrt(Math.max(0, inner * inner - y * y));
+          const end = Math.min(n, Math.ceil(middle + edge));
+          for (let col = Math.max(0, Math.floor(middle - edge)); col < end; col++) {
+            const x = col + .5 - middle;
+            if (Math.abs(x) < hole) {
+              col = Math.ceil(middle + hole - .5) - 1;
+              continue;
+            }
+            const r = Math.sqrt(x * x + y * y);
+            const turn = (Math.atan2(y, x) - start) / sweep;
+            const phase = turn - Math.floor(turn);
+            const bend = phase * precision;
+            const effectiveR = r * Math.cos((bend - Math.floor(bend) - .5) * step) * secant;
+            let sx = phase * period;
+            let offset = 0;
+            if (protect) {
+              const p = phase * samples, k = Math.floor(p), mix = p - k;
+              const shift = shifts[k] + (shifts[k + 1] - shifts[k]) * mix;
+              // Keep the horizontal mapping monotonic even at extreme sizes.
+              sx += shift * (clamp(effectiveR / radius * fitScale / scale, .12, 2.1) - 1);
+              offset = effectiveR * (sags[k] + (sags[k + 1] - sags[k]) * mix);
+            }
+            const sy = pattern.height / 2 + (radius - effectiveR + offset) / scale - .5;
+            if (sy <= -1 || sy >= pattern.height) continue;
+            if (sx < 0) sx += period;
+            if (sx >= period) sx -= period;
+            rgba.fill(0);
+            if (overlap && sx < overlap) {
+              const t = sx / overlap;
+              const blend = t * t * (3 - 2 * t);
+              sample(pattern, sx - .5, sy, blend, false, rgba);
+              sample(pattern, sx + period - .5, sy, 1 - blend, false, rgba);
+            } else {
+              sample(pattern, sx - .5, sy, 1, !overlap, rgba);
+            }
+            if (rgba[3] < .5) continue;
+            const index = (j * n + col) * 4;
+            pixels[index] = rgba[0] / rgba[3];
+            pixels[index + 1] = rgba[1] / rgba[3];
+            pixels[index + 2] = rgba[2] / rgba[3];
+            pixels[index + 3] = rgba[3];
+          }
+        }
+        if (overlay) {
+          if (overlay.height !== rows) overlay.height = rows;
+          overlay.getContext("2d").putImageData(tile, 0, 0);
+          ctx.drawImage(overlay, 0, row);
+        } else {
+          ctx.putImageData(tile, 0, row);
+        }
+        yield (row + rows - firstRow) / (lastRow - firstRow);
+      }
+    }
+
+    function activeStrip(layer, preview = false, interactive = false) {
+      if (!layer.source) return null;
+      interactive = false;
+      const inputSource = preview ? previewSource(layer.source) : layer.source;
+      const rotation = (layer.rotation ?? 0) % 360;
+      const slot = interactive ? "interactiveStrip" : preview ? "previewStrip" : "strip";
+      if (layer[slot]?.rotation !== rotation) {
+        const originalSlot = preview ? "previewOriginalStrip" : "originalStrip";
+        const limit = preview ? 2048 : Infinity;
+        const original = layer[originalSlot] ??= readStrip(inputSource, 0, limit) || false;
+        if (!original) return null;
+        const base = original.height > original.width ? 90 : 0;
+        const angle = (base + rotation) % 360;
+        if (interactive && angle && !layer.dragSource) {
+          const source = layer.source;
+          const scale = Math.min(1, 2048 / Math.max(source.width, source.height));
+          const resized = document.createElement("canvas");
+          resized.width = Math.max(1, Math.round(source.width * scale));
+          resized.height = Math.max(1, Math.round(source.height * scale));
+          resized.getContext("2d").drawImage(source, 0, 0, resized.width, resized.height);
+          layer.dragSource = resized;
+        }
+        const pattern = !angle ? original
+          : readStrip(interactive ? layer.dragSource : inputSource, angle, limit);
+        layer[slot] = { rotation, pattern };
+      }
+      return layer[slot].pattern;
+    }
+
+    function prepareScene(width, preview = false) {
+      saveLayerSettings();
+      const scene = [];
+      const notes = [];
+      for (const layer of layers) {
+        const visible = soloLayerId === null
+          ? layer.visible && groups.get(layer.group)?.visible !== false
+          : layer.id === soloLayerId;
+        if (!visible || !layer.source) continue;
+        const entry = { ...layer, source: preview ? previewSource(layer.source) : layer.source, geometry: null };
+        if (layer.layout === "wrap") {
+          const interactive = preview && previewIdleTimer !== null && layer === activeLayer;
+          const pattern = activeStrip(layer, preview, interactive);
+          if (!pattern) {
+            notes.push(`图层 ${layer.id} 的图片是全透明的。`);
+            continue;
+          }
+          const settings = layer.wrap;
+          if (preview) {
+            const size = width;
+            const cache = interactive ? interactiveCache : previewCache;
+            const key = [size, layer.protect, settings.count, settings.size, settings.radius,
+              settings.start, settings.precision, settings.overlap].join("/");
+            let cached = cache.get(layer);
+            if (cached?.key !== key || cached.pattern !== pattern) {
+              const bitmap = cached?.bitmap ?? document.createElement("canvas");
+              bitmap.width = bitmap.height = size;
+              const geometry = wrapGeometry(size, pattern, settings, layer.protect);
+              for (const _ of drawWrap(bitmap, geometry)) { /* Render the changed layer. */ }
+              cached = { key, pattern, bitmap, geometry };
+              cache.set(layer, cached);
+            }
+            entry.bitmap = cached.bitmap;
+            entry.geometry = cached.geometry;
+          } else {
+            entry.geometry = wrapGeometry(width, pattern, settings, layer.protect);
+          }
+          if (entry.geometry.limited) notes.push(`图层 ${layer.id} 的厚度已限制在圆环中心之外。`);
+          if (entry.geometry.outer > (entry.bitmap?.width ?? width) / 2) notes.push(`图层 ${layer.id} 可能超出画布，可缩小半径或花纹大小。`);
+        }
+        if (preview && layer.layout !== "wrap") {
+          const key=JSON.stringify([width,layer.layout,layer.rotation,layer.orientation,layer.unit,layer.center]);
+          let cached=previewCache.get(layer);
+          if(!cached || cached.key!==key || cached.source!==layer.source){
+            const bitmap=cached?.bitmap ?? document.createElement('canvas');bitmap.width=bitmap.height=width;
+            if(layer.layout==='center')drawCenter(bitmap,layer.center,entry.source,layer.rotation);
+            else drawUnits(bitmap,layer.unit,layer.orientation,entry.source,layer.rotation);
+            cached={key,source:layer.source,bitmap};previewCache.set(layer,cached);
+          }
+          entry.bitmap=cached.bitmap;
+        }
+        scene.push(entry);
+      }
+      return { scene, notes };
+    }
+
+    function* drawScene(target, scene) {
+      target.getContext("2d").clearRect(0, 0, target.width, target.height);
+      for (const [index, layer] of scene.entries()) {
+        if (layer.bitmap) {
+          target.getContext("2d").drawImage(layer.bitmap, 0, 0, target.width, target.height);
+          yield (index + 1) / scene.length;
+        } else if (layer.geometry) {
+          for (const progress of drawWrap(target, layer.geometry, index > 0)) {
+            yield (index + progress) / scene.length;
+          }
+        } else {
+          if (layer.layout === "center") drawCenter(target, layer.center, layer.source, layer.rotation);
+          else drawUnits(target, layer.unit, layer.orientation, layer.source, layer.rotation);
+          yield (index + 1) / scene.length;
+        }
+      }
+    }
+
+    function buildStampStrengthMap(scene, width) {
+      if (!scene.some(layer => (layer.stampDetail ?? 100) !== 100)) return null;
+      const size = Math.min(width, 1350);
+      const map = document.createElement("canvas");
+      const scratch = document.createElement("canvas");
+      map.width = map.height = scratch.width = scratch.height = size;
+      const context = map.getContext("2d");
+      const sample = scratch.getContext("2d");
+      context.fillStyle = "rgb(100,100,100)";
+      context.fillRect(0, 0, size, size);
+      for (const layer of scene) {
+        sample.clearRect(0, 0, size, size);
+        if (layer.bitmap) {
+          sample.drawImage(layer.bitmap, 0, 0, size, size);
+        } else if (layer.geometry) {
+          const geometry = wrapGeometry(size, layer.geometry.pattern, layer.wrap, layer.protect);
+          for (const _ of drawWrap(scratch, geometry)) {}
+        } else if (layer.layout === "center") {
+          drawCenter(scratch, layer.center, layer.source, layer.rotation);
+        } else {
+          drawUnits(scratch, layer.unit, layer.orientation, layer.source, layer.rotation);
+        }
+        const strength = Math.max(0, Math.min(200, layer.stampDetail ?? 100));
+        tintArtwork(scratch, `rgb(${strength},${strength},${strength})`);
+        context.drawImage(scratch, 0, 0);
+      }
+      scratch.width = scratch.height = 1;
+      return map;
+    }
+
+    function render() {
+      pendingRender = 0;
+      const flexible = layers.some(layer => layer.layout === "wrap" && layer.visible && layer.source && groups.get(layer.group)?.visible !== false);
+      const width = 1536;
+      if (canvas.width !== width) {
+        const previousWidth = canvas.width;
+        canvas.width = canvas.height = width;
+        if (!view.fit) view.zoom *= previousWidth / width;
+      }
+      updateView();
+      try {
+        const { scene, notes } = prepareScene(width, true);
+        const drafting = false;
+        const frame = drafting ? draftCanvas : canvas;
+        const renderWidth = width;
+        if (drafting && frame.width !== renderWidth) frame.width = frame.height = renderWidth;
+        for (const _ of drawScene(frame, scene)) {}
+        if ($("stamp-mode").checked) {
+          if(previewIdleTimer !== null){
+            tintArtwork(frame,"#f8d8ad");
+            const g=frame.getContext("2d");g.save();g.globalCompositeOperation="destination-over";g.fillStyle="#642c12";g.fillRect(0,0,frame.width,frame.height);g.restore();
+          }else stampEffect.paint(frame, { strengthMap: buildStampStrengthMap(scene, renderWidth) });
+        }
+        else if ($("monochrome").checked) tintArtwork(frame, $("tint").value);
+        if (drafting) {
+          const context = canvas.getContext("2d");
+          context.clearRect(0, 0, width, width);
+          context.drawImage(frame, 0, 0, width, width);
+        }
+        $("note").textContent = notes.join(" ") || (layers.length > 1
+          ? "调节各图层的半径来套叠内外圈。导出会合并所有可见图层。"
+          : "上传透明 PNG 可保留花纹之间的透明区域。");
+      } catch (error) {
+        canvas.getContext("2d").clearRect(0, 0, width, width);
+        $("note").textContent = "无法读取花纹像素，请尝试较小的图片。";
+        console.error(error);
+      }
+    }
+
+    function queueRender() {
+      if (!pendingRender) pendingRender = requestAnimationFrame(render);
+    }
+
+    function requestRender() {
+      scheduleSave();
+      queueRender();
+    }
+
+    function requestParameterPreview() {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      clearTimeout(previewIdleTimer);
+      previewIdleTimer = setTimeout(finishParameterPreview, 320);
+      queueRender();
+    }
+
+    function finishParameterPreview() {
+      if (previewIdleTimer === null) return;
+      clearTimeout(previewIdleTimer);
+      previewIdleTimer = null;
+      requestRender();
+    }
+
+    function updateLayout() {
+      const flexible = wrapMode();
+      const centered = layout.value === "center";
+      $("unit-panel").hidden = layout.value !== "unit";
+      $("wrap-panel").hidden = !flexible;
+      $("center-panel").hidden = !centered;
+      $("description").textContent = centered ? "图案默认放在圆心，可调整左右和上下位置。" : flexible
+        ? "上传整条横向花纹，每次重复都使用整条图案。"
+        : "将一朵花或一组花叶沿圆周复制，保留单元原形。";
+      requestRender();
+    }
+    layout.addEventListener("change", updateLayout);
+    $("mode").addEventListener("change", requestRender);
+    $("protect").addEventListener("change", requestRender);
+    function updateAppearance() {
+      stage.style.backgroundColor = $("bg").value;
+      scheduleSave();
+    }
+    $("stamp-mode").addEventListener("change", updateStampMode);
+    function updateStampMode() {
+      $("stamp-controls").hidden = !$("stamp-mode").checked;
+      $("export").textContent = $("stamp-mode").checked ? "导出透明拓印 PNG" : "导出透明 PNG";
+      updateTint();
+    }
+
+    function updateTint() {
+      $("monochrome").disabled = $("stamp-mode").checked;
+      $("tint").disabled = $("stamp-mode").checked || !$("monochrome").checked;
+      requestRender();
+    }
+    $("bg").addEventListener("input", updateAppearance);
+    $("bg").addEventListener("change", updateAppearance);
+    $("monochrome").addEventListener("change", updateTint);
+    $("tint").addEventListener("input", requestRender);
+    $("tint").addEventListener("change", requestRender);
+    $("resolution").addEventListener("change", scheduleSave);
+    $("reset").addEventListener("click", () => {
+      layerControls.reset();
+      if (wrapMode()) {
+        wrap.reset();
+        $("protect").checked = true;
+      } else if (layout.value === "center") {
+        center.reset();
+      } else {
+        unit.reset();
+        $("mode").value = "tangent";
+      }
+      requestRender();
+    });
+
+    $("file").addEventListener("change", event => {
+      const files = Array.from(event.target.files);
+      const layer = activeLayer;
+      event.target.value = "";
+      uploadQueue = uploadQueue.then(async () => {
+        const mode = files.length > 1 ? await chooseImportMode() : "separate";
+        if (mode !== "separate" && mode !== "combined") return;
+        const failed = [];
+        const decoded = [];
+        for (const file of files) {
+          try {
+            const image = await decodeSource(file);
+            decoded.push({ image, name: file.name, file });
+          } catch {
+            failed.push(file.name);
+          }
+        }
+        let entries = decoded;
+        if (mode === "combined" && decoded.length > 1) {
+          try {
+            entries = [await combineSources(decoded)];
+          } catch (error) {
+            $("status").textContent = "图片组合失败，请尝试尺寸较小的图片。";
+            console.error(error);
+            return;
+          }
+        }
+        let imported;
+        for (const entry of entries) {
+          imported = !imported && layers.includes(layer) && !layer.source ? layer : createLayer();
+          imported.source = entry.image;
+          imported.filename = entry.name;
+          imported.file = entry.file;
+          imported.strip = null;
+          imported.originalStrip = null;
+          imported.previewOriginalStrip = null;
+          imported.previewStrip = null;
+          imported.dragSource = null;
+          imported.interactiveStrip = null;
+        }
+        if (imported) requestRender();
+        if (imported && layer === activeLayer) {
+          saveLayerSettings();
+          selectLayer(imported);
+        } else {
+          updateLayersList();
+        }
+        if (!$("export").disabled) {
+          $("status").textContent = failed.length ? `以下图片读取失败：${failed.join("、")}` : "";
+        }
+      });
+    });
+
+    $("export").addEventListener("click", async () => {
+      const button = $("export"), status = $("status");
+      const flexible = wrapMode();
+      const layered = layers.length > 1;
+      const name = layered ? "同心花纹组合" : flexible ? "花纹柔性环绕" : layout.value === "center" ? "中心图案" : "环形阵列";
+      const n = Number($("resolution").value);
+      const stamp = $("stamp-mode").checked;
+      const tint = $("monochrome").checked ? $("tint").value : null;
+      const target = document.createElement("canvas");
+      button.disabled = true;
+      status.textContent = "正在生成 PNG…";
+      try {
+        target.width = target.height = n;
+        const { scene } = prepareScene(n);
+        if (!scene.length) {
+          status.textContent = "请先上传含有花纹的图片，并显示要导出的图层。";
+          return;
+        }
+        const strengthMap = stamp ? buildStampStrengthMap(scene, n) : null;
+        for (const progress of drawScene(target, scene)) {
+          status.textContent = `正在生成 PNG… ${Math.floor(progress * 100)}%`;
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        if (stamp) stampEffect.paint(target, { paperBackground: false, strengthMap });
+        else if (tint) tintArtwork(target, tint);
+        status.textContent = "正在编码 PNG…";
+        const blob = await new Promise(resolve => target.toBlob(resolve, "image/png"));
+        if (!blob) throw new Error("PNG encoding returned no data");
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${stamp ? "米白拓印" : name}_${n}px.png`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        status.textContent = `已生成 ${n} × ${n} ${stamp ? "透明拓印" : "透明"} PNG。`;
+      } catch (error) {
+        status.textContent = "PNG 导出失败，请尝试较小的导出尺寸。";
+        console.error(error);
+      } finally {
+        target.width = target.height = 1;
+        button.disabled = false;
+      }
+    });
+    for (const [id, value, label] of [
+      ["layout", "wrap", "排列模式"], ["monochrome", false, "所有图层统一上色"],
+      ["tint", "#ffffff", "花纹颜色"],
+      ["mode", "tangent", "排列朝向"], ["protect", true, "优先保留花形"],
+      ["bg", "#0b0b0b", "预览背景"], ["resolution", "1024", "导出尺寸"]
+    ]) {
+      const input = $(id);
+      const caption = input.closest("label") || document.querySelector(`label[for="${id}"]`);
+      const heading = document.createElement("div");
+      heading.className = "field-heading control";
+      caption.before(heading);
+      heading.append(caption);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "secondary reset-field";
+      button.textContent = "↺";
+      button.title = "恢复默认";
+      button.setAttribute("aria-label", `恢复${label}默认值`);
+      button.addEventListener("click", () => {
+        if (typeof value === "boolean") input.checked = value;
+        else input.value = value;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      heading.append(button);
+    }
+    updateImageLabel();
+    updateLayout();
+    render();
+
+    const shareSave=document.createElement('button');
+    shareSave.id='portable-save';shareSave.textContent='保存含素材的编辑器';
+    shareSave.className='secondary';
+    document.getElementById('save-status').before(shareSave);
+    shareSave.addEventListener('click',async()=>{
+      shareSave.disabled=true;
+      try{
+        const project=projectSnapshot();const assets=[];
+        const to64=file=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=()=>reject(r.error);r.readAsDataURL(file)});
+        const savedLayers=[];for(const {file,...layer} of project.layers){let asset=null;if(file){asset=assets.length;assets.push({name:file.name,type:file.type,base64:await to64(file)})}savedLayers.push({...layer,asset})}project.layers=savedLayers;
+        const seed={project,assets};
+        const doc=portableTemplate.cloneNode(true);doc.querySelector('#portable-save')?.remove();
+        doc.querySelectorAll('script[data-portable-project]').forEach(n=>n.remove());
+        const tag=document.createElement('script');tag.dataset.portableProject='true';tag.textContent='window.stampProject='+JSON.stringify(seed).replace(/</g,'\u003c')+';';doc.querySelector('head').append(tag);
+        const blob=new Blob(['<!DOCTYPE html>\n'+doc.outerHTML],{type:'text/html;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='我的纹样工程_'+Date.now()+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+        document.getElementById('save-status').textContent='已下载含素材的编辑器，可直接重新打开';
+      }catch(e){alert('保存失败：'+e.message)}finally{shareSave.disabled=false}
+    });
+
+    restoreProject();
+  </script>
+</body>
+</html>
